@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { View, Text, StyleSheet, Modal, TouchableOpacity, ActivityIndicator, Alert } from 'react-native';
 import { X, ShieldCheck, QrCode, Clock, CheckCircle2, AlertCircle } from 'lucide-react-native';
 import QRCode from 'react-native-qrcode-svg';
@@ -50,9 +50,15 @@ export const PaymentGatewayModal = ({
   const seconds = secondsLeft % 60;
   const timerDisplay = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
 
-  const transactionCode = `INFINITY-${Date.now().toString().slice(-6)}`;
+  const transactionCode = useMemo(() => {
+    if (!visible) return '';
+    return `SMARTCOURT-${Date.now().toString().slice(-6)}`;
+  }, [visible]);
+
+  const isExpired = secondsLeft === 0;
 
   const handleVerifyPayment = () => {
+    if (isExpired) return;
     setIsVerifying(true);
 
     setTimeout(() => {
@@ -97,7 +103,7 @@ export const PaymentGatewayModal = ({
             {/* QR Code */}
             <View style={styles.qrBox}>
               <QRCode
-                value={`https://pay.infinitypadel.vn/checkout?code=${transactionCode}&amount=${amount}`}
+                value={`https://pay.smartcourt.vn/checkout?code=${transactionCode}&amount=${amount}`}
                 size={170}
                 color="#000"
                 backgroundColor="#FFF"
@@ -127,14 +133,19 @@ export const PaymentGatewayModal = ({
 
             {/* Verification Button */}
             <TouchableOpacity
-              style={[styles.verifyBtn, isVerifying && styles.btnDisabled]}
+              style={[styles.verifyBtn, (isVerifying || isExpired) && styles.btnDisabled]}
               onPress={handleVerifyPayment}
-              disabled={isVerifying}
+              disabled={isVerifying || isExpired}
             >
               {isVerifying ? (
                 <>
                   <ActivityIndicator size="small" color="#FFF" />
                   <Text style={styles.verifyText}>Đang Kiểm Tra Biến Động Số Dư...</Text>
+                </>
+              ) : isExpired ? (
+                <>
+                  <AlertCircle size={18} color="#FFF" />
+                  <Text style={styles.verifyText}>Giao Dịch Đã Hết Hạn</Text>
                 </>
               ) : (
                 <>

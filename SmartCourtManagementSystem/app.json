@@ -15,14 +15,14 @@
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "chervalier.marc.infinitypadel"
+      "bundleIdentifier": "com.huutri.smartcourt"
     },
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#0A0F1D"
       },
-      "package": "chervalier.marc.infinitypadel"
+      "package": "com.huutri.smartcourt"
     },
     "web": {
       "bundler": "metro",

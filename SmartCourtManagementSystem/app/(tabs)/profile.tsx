@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Image, Alert } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Image } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   Wallet,
@@ -26,6 +26,8 @@ import { AuthModal } from '../../components/AuthModal';
 import { TermsModal } from '../../components/TermsModal';
 import { NotificationModal } from '../../components/NotificationModal';
 import { LeaderboardModal } from '../../components/LeaderboardModal';
+import { StaffPortalModal } from '../../components/StaffPortalModal';
+import { showConfirm, showNotice } from '../../utils/dialog';
 
 export default function ProfileScreen() {
   const { user, isAuthenticated, logout } = useAuthStore();
@@ -37,26 +39,23 @@ export default function ProfileScreen() {
   const [termsModalVisible, setTermsModalVisible] = useState(false);
   const [notifModalVisible, setNotifModalVisible] = useState(false);
   const [leaderboardModalVisible, setLeaderboardModalVisible] = useState(false);
+  const [staffPortalVisible, setStaffPortalVisible] = useState(false);
 
   const formatVND = (val: number) => {
     return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(val);
   };
 
   const handleLogout = () => {
-    Alert.alert(
+    showConfirm(
       t.logoutConfirmTitle,
       t.logoutConfirmMsg,
-      [
-        { text: 'Hủy' },
-        {
-          text: t.logoutBtn,
-          style: 'destructive',
-          onPress: () => {
-            logout();
-            Alert.alert('Đã Đăng Xuất', 'Bạn đã đăng xuất an toàn khỏi tài khoản.');
-          },
-        },
-      ]
+      () => {
+        logout();
+        showNotice('Đã Đăng Xuất', 'Bạn đã đăng xuất an toàn khỏi tài khoản.');
+      },
+      t.logoutBtn,
+      'Hủy',
+      true
     );
   };
 
@@ -67,7 +66,7 @@ export default function ProfileScreen() {
         {isAuthenticated && user ? (
           <View style={styles.profileCard}>
             <Image
-              source={{ uri: user.avatarUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150' }}
+              source={user.avatarSource || (user.avatarUrl ? { uri: user.avatarUrl } : require('../../assets/coaches/coach_01.png'))}
               style={styles.avatar}
             />
             <Text style={styles.userName}>{user.name}</Text>
@@ -94,7 +93,7 @@ export default function ProfileScreen() {
           /* Logged Out State Banner */
           <View style={styles.loggedOutCard}>
             <Image
-              source={{ uri: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150' }}
+              source={require('../../assets/coaches/coach_01.png')}
               style={[styles.avatar, { borderColor: COLORS.textMuted }]}
             />
             <Text style={styles.userName}>{t.loginPromptTitle}</Text>
@@ -206,6 +205,17 @@ export default function ProfileScreen() {
             </View>
           </TouchableOpacity>
 
+          {/* Staff / Owner Portal */}
+          <TouchableOpacity
+            style={styles.menuItem}
+            onPress={() => setStaffPortalVisible(true)}
+            activeOpacity={0.7}
+          >
+            <Shield size={18} color={COLORS.emeraldLight} />
+            <Text style={styles.menuText}>Cổng Chủ Sân / Nhân Viên (Check-in QR)</Text>
+            <ChevronRight size={16} color={COLORS.textMuted} />
+          </TouchableOpacity>
+
           {/* Login or Logout */}
           {isAuthenticated ? (
             <TouchableOpacity
@@ -255,6 +265,10 @@ export default function ProfileScreen() {
       <LeaderboardModal
         visible={leaderboardModalVisible}
         onClose={() => setLeaderboardModalVisible(false)}
+      />
+      <StaffPortalModal
+        visible={staffPortalVisible}
+        onClose={() => setStaffPortalVisible(false)}
       />
     </SafeAreaView>
   );

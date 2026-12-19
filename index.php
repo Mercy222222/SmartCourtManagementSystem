@@ -4,6 +4,21 @@ $url = $_GET['url'] ?? '';
 $url = rtrim($url, '/');
 $url = filter_var($url, FILTER_SANITIZE_URL);
 $url = explode('/', $url);
+// Dedicated Smart Court API routing (index.php?url=smartcourt/{action}/{param})
+if (isset($url[0]) && $url[0] === 'smartcourt') {
+    require_once 'app/controllers/SmartCourtApiController.php';
+    $scController = new SmartCourtApiController();
+    $scAction = isset($url[1]) && $url[1] !== '' ? $url[1] : 'health';
+    if (!method_exists($scController, $scAction)) {
+        http_response_code(404);
+        header("Content-Type: application/json; charset=UTF-8");
+        echo json_encode(["success" => false, "message" => "SmartCourt API action not found"]);
+        exit();
+    }
+    call_user_func_array([$scController, $scAction], array_slice($url, 2));
+    exit();
+}
+
 // Route API requests RESTfully
 if (isset($url[0]) && $url[0] === 'api') {
     $resource = $url[1] ?? '';

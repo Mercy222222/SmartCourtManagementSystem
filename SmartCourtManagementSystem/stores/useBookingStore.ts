@@ -18,15 +18,25 @@ interface BookingState {
   holdSlot: (slot: TimeSlot) => void;
   releaseHeldSlot: () => void;
   addBooking: (booking: Booking) => void;
+  cancelBooking: (bookingId: string) => { refundAmount: number; refundPercent: number };
   addCoachingBooking: (booking: CoachingBooking) => void;
   getCourtsForSelectedClub: () => Court[];
   getSlotsForCourtAndDate: (courtId: string, date: string) => TimeSlot[];
 }
 
+const formatLocalDate = (d: Date): string => {
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+
+const TODAY_DATE = formatLocalDate(new Date());
+
 export const useBookingStore = create<BookingState>((set, get) => ({
   selectedClub: MOCK_CLUBS[0],
   selectedCourt: MOCK_COURTS[0],
-  selectedDate: '2026-10-18',
+  selectedDate: TODAY_DATE,
   selectedSlot: null,
   heldSlotId: null,
   holdExpiresAt: null,
@@ -108,6 +118,34 @@ export const useBookingStore = create<BookingState>((set, get) => ({
     }));
   },
 
+  cancelBooking: (bookingId) => {
+    const target = get().bookings.find((b) => b.id === bookingId);
+    if (!target || target.paymentStatus !== 'paid') {
+      return { refundAmount: 0, refundPercent: 0 };
+    }
+
+    const startDateTime = new Date(`${target.date}T${target.startTime}:00`);
+    const hoursUntilStart = (startDateTime.getTime() - Date.now()) / (1000 * 60 * 60);
+
+    let refundPercent = 0;
+    if (hoursUntilStart > 6) {
+      refundPercent = 100;
+    } else if (hoursUntilStart >= 2) {
+      refundPercent = 50;
+    }
+
+    const refundAmount = Math.round((target.totalPrice * refundPercent) / 100);
+    const nextStatus: Booking['paymentStatus'] = refundAmount > 0 ? 'refunded' : 'cancelled';
+
+    set((state) => ({
+      bookings: state.bookings.map((b) =>
+        b.id === bookingId ? { ...b, paymentStatus: nextStatus } : b
+      ),
+    }));
+
+    return { refundAmount, refundPercent };
+  },
+
   addCoachingBooking: (booking) => {
     set((state) => ({
       coachingBookings: [booking, ...state.coachingBookings],
@@ -140,12 +178,12 @@ export const useBookingStore = create<BookingState>((set, get) => ({
 
       // Deterministic simulation for demo realism: some slots for today are pre-booked or held
       const isPreBooked = !isBooked && (
-        (date === '2026-10-18' && (index === 1 || index === 7)) ||
+        (date === TODAY_DATE && (index === 1 || index === 7)) ||
         (courtId.includes('td_1') && index === 8)
       );
 
       const isPreHeld = !isBooked && !isPreBooked && !isHeldByMe && (
-        (date === '2026-10-18' && index === 3)
+        (date === TODAY_DATE && index === 3)
       );
 
       let status: 'available' | 'hold' | 'booked' = 'available';
@@ -171,7 +209,11 @@ export const useBookingStore = create<BookingState>((set, get) => ({
         date,
         price,
         status,
-        holdExpiresAt: isHeldByMe ? holdExpiresAt : undefined,
+        holdExpiresAt: isHeldByMe
+          ? (holdExpiresAt ?? undefined)
+          : isPreHeld
+          ? Date.now() + 4 * 60 * 1000
+          : undefined,
       };
     });
   },

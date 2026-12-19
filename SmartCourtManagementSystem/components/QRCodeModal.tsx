@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, Modal, TouchableOpacity } from 'react-native';
-import { X, QrCode, ShieldCheck, MapPin } from 'lucide-react-native';
+import { X, ShieldCheck, MapPin } from 'lucide-react-native';
+import QRCode from 'react-native-qrcode-svg';
 import { COLORS } from '../constants/theme';
 import type { Booking } from '../types';
 
@@ -32,7 +33,12 @@ export const QRCodeModal = ({ visible, booking, onClose }: QRCodeModalProps) => 
           {/* QR Container */}
           <View style={styles.qrWrapper}>
             <View style={styles.mockQr}>
-              <QrCode size={180} color="#000" />
+              <QRCode
+                value={booking.qrCodeToken || booking.id}
+                size={180}
+                color="#000"
+                backgroundColor="#FFF"
+              />
             </View>
             <Text style={styles.qrTokenText}>{booking.qrCodeToken}</Text>
           </View>

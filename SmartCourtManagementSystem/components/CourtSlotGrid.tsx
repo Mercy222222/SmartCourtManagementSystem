@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Clock, Check, Lock, ShieldAlert } from 'lucide-react-native';
 import { COLORS } from '../constants/theme';
@@ -17,9 +17,25 @@ export const CourtSlotGrid = ({
   onSelectSlot,
 }: CourtSlotGridProps) => {
   const { t } = useLanguageStore();
+  const [now, setNow] = useState(Date.now());
+
+  useEffect(() => {
+    const hasActiveHold = slots.some((s) => s.status === 'hold' && s.holdExpiresAt);
+    if (!hasActiveHold) return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [slots]);
 
   const formatVND = (amount: number) => {
     return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(amount);
+  };
+
+  const formatHoldCountdown = (expiresAt?: number) => {
+    if (!expiresAt) return 'Đang Giữ';
+    const remainingSec = Math.max(0, Math.floor((expiresAt - now) / 1000));
+    const m = Math.floor(remainingSec / 60);
+    const s = remainingSec % 60;
+    return `Giữ ${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
   };
 
   return (
@@ -46,17 +62,19 @@ export const CourtSlotGrid = ({
           const isAvailable = slot.status === 'available';
           const isHold = slot.status === 'hold';
           const isBooked = slot.status === 'booked';
+          const isMaintenance = slot.status === 'maintenance';
+          const isDisabled = isBooked || isMaintenance || (isHold && !isSelected);
 
           return (
             <TouchableOpacity
               key={slot.id}
-              disabled={isBooked}
+              disabled={isDisabled}
               onPress={() => onSelectSlot(slot)}
               style={[
                 styles.slotCard,
                 isAvailable && styles.cardAvailable,
                 isHold && styles.cardHold,
-                isBooked && styles.cardBooked,
+                (isBooked || isMaintenance) && styles.cardBooked,
                 isSelected && styles.cardSelected,
               ]}
               activeOpacity={0.7}
@@ -78,7 +96,7 @@ export const CourtSlotGrid = ({
                   style={[
                     styles.timeText,
                     isSelected && styles.textWhite,
-                    isBooked && styles.textMuted,
+                    (isBooked || isMaintenance) && styles.textMuted,
                   ]}
                 >
                   {slot.startTime} - {slot.endTime}
@@ -90,7 +108,7 @@ export const CourtSlotGrid = ({
                   style={[
                     styles.priceText,
                     isSelected && styles.textWhite,
-                    isBooked && styles.textMuted,
+                    (isBooked || isMaintenance) && styles.textMuted,
                   ]}
                 >
                   {formatVND(slot.price)}
@@ -103,10 +121,17 @@ export const CourtSlotGrid = ({
                   </View>
                 )}
 
+                {isMaintenance && (
+                  <View style={styles.bookedTag}>
+                    <Lock size={10} color="#94A3B8" />
+                    <Text style={styles.bookedTagText}>Bảo Trì</Text>
+                  </View>
+                )}
+
                 {isHold && !isSelected && (
                   <View style={styles.holdTag}>
                     <ShieldAlert size={10} color={COLORS.padelOrange} />
-                    <Text style={styles.holdTagText}>Đang Giữ</Text>
+                    <Text style={styles.holdTagText}>{formatHoldCountdown(slot.holdExpiresAt)}</Text>
                   </View>
                 )}
               </View>

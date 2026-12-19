@@ -1,0 +1,126 @@
+{
+  "info": {
+    "_postman_id": "a7f2e81c-4c3b-4c5d-9a11-smartcourt2026",
+    "name": "Smart Court Management System API (CMP436)",
+    "description": "Postman collection for SmartCourtApiController (index.php?url=smartcourt/*)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080/index.php?url=smartcourt" },
+    { "key": "token", "value": "" },
+    { "key": "clubId", "value": "club_td" },
+    { "key": "courtId", "value": "court_td_1" },
+    { "key": "date", "value": "2026-12-20" },
+    { "key": "lockToken", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. Health Check",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/health"
+      }
+    },
+    {
+      "name": "2. Auth - Login",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"tri.vo@hutech.edu.vn\",\n  \"password\": \"123456\"\n}"
+        },
+        "url": "http://localhost:8080/index.php?url=api/auth/login"
+      }
+    },
+    {
+      "name": "3. Get Clubs",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/clubs"
+      }
+    },
+    {
+      "name": "4. Get Courts by Club",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/courts/{{clubId}}"
+      }
+    },
+    {
+      "name": "5. Get Time Slots",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/slots&court_id={{courtId}}&date={{date}}"
+      }
+    },
+    {
+      "name": "6. Hold Slot (Redis Lock 5 min)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{token}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"court_id\": \"{{courtId}}\",\n  \"date\": \"{{date}}\",\n  \"start_time\": \"18:30\",\n  \"end_time\": \"20:00\"\n}"
+        },
+        "url": "{{baseUrl}}/hold"
+      }
+    },
+    {
+      "name": "7. Release Slot Hold",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{token}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"court_id\": \"{{courtId}}\",\n  \"date\": \"{{date}}\",\n  \"start_time\": \"18:30\",\n  \"lock_token\": \"{{lockToken}}\"\n}"
+        },
+        "url": "{{baseUrl}}/hold"
+      }
+    },
+    {
+      "name": "8. Create Booking",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{token}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"club_id\": \"{{clubId}}\",\n  \"court_id\": \"{{courtId}}\",\n  \"date\": \"{{date}}\",\n  \"start_time\": \"18:30\",\n  \"end_time\": \"20:00\",\n  \"payment_method\": \"wallet\",\n  \"lock_token\": \"{{lockToken}}\"\n}"
+        },
+        "url": "{{baseUrl}}/bookings"
+      }
+    },
+    {
+      "name": "9. My Bookings",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{baseUrl}}/bookings"
+      }
+    },
+    {
+      "name": "10. Cancel Booking & Refund",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{token}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"booking_id\": \"BK-1001\"\n}"
+        },
+        "url": "{{baseUrl}}/cancel"
+      }
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Image } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -31,13 +31,23 @@ export default function BookingScreen() {
   const [coachingModalVisible, setCoachingModalVisible] = useState(false);
   const [activeCoachForModal, setActiveCoachForModal] = useState<Coach | undefined>(undefined);
 
-  const dates = [
-    { label: 'Hôm nay', date: '2026-10-18', day: 'CN, 18' },
-    { label: 'Ngày mai', date: '2026-10-19', day: 'T2, 19' },
-    { label: '', date: '2026-10-20', day: 'T3, 20' },
-    { label: '', date: '2026-10-21', day: 'T4, 21' },
-    { label: '', date: '2026-10-22', day: 'T5, 22' },
-  ];
+  const dates = useMemo(() => {
+    const dayNames = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+    const result = [];
+    const base = new Date();
+    for (let i = 0; i < 14; i++) {
+      const d = new Date(base);
+      d.setDate(base.getDate() + i);
+      const yyyy = d.getFullYear();
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const dd = String(d.getDate()).padStart(2, '0');
+      const iso = `${yyyy}-${mm}-${dd}`;
+      const label = i === 0 ? 'Hôm nay' : i === 1 ? 'Ngày mai' : '';
+      const day = `${dayNames[d.getDay()]}, ${d.getDate()}/${d.getMonth() + 1}`;
+      result.push({ label, date: iso, day });
+    }
+    return result;
+  }, []);
 
   // Dynamic courts filtered by currently selected branch
   const courtsForClub = getCourtsForSelectedClub();

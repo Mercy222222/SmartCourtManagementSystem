@@ -40,14 +40,14 @@ export const Header = ({ title, subtitle }: HeaderProps) => {
         <TouchableOpacity style={styles.leftRow} onPress={handleAvatarPress} activeOpacity={0.8}>
           <View style={styles.avatarRing}>
             <Image
-              source={{ uri: user?.avatarUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150' }}
+              source={user?.avatarSource || (user?.avatarUrl ? { uri: user.avatarUrl } : require('../assets/coaches/coach_01.png'))}
               style={styles.avatar}
             />
           </View>
-          <View>
-            <Text style={styles.greeting}>{subtitle || t.greeting}</Text>
-            <Text style={styles.userName}>
-              {title || user?.name || (language === 'vi' ? 'Khách (Chạm để đăng nhập)' : 'Guest (Tap to sign in)')}
+          <View style={{ flexShrink: 1 }}>
+            <Text style={styles.greeting} numberOfLines={1}>{subtitle || t.greeting}</Text>
+            <Text style={styles.userName} numberOfLines={1}>
+              {title || user?.name || (language === 'vi' ? 'Khách (Đăng nhập)' : 'Guest (Sign in)')}
             </Text>
           </View>
         </TouchableOpacity>

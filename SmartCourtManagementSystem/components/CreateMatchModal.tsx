@@ -1,10 +1,12 @@
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, Modal, TouchableOpacity, ScrollView, Alert } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import { View, Text, StyleSheet, Modal, TouchableOpacity, ScrollView } from 'react-native';
 import { X, Plus, Calendar, Clock, MapPin, Users, Award } from 'lucide-react-native';
 import { COLORS } from '../constants/theme';
 import { MOCK_CLUBS } from '../constants/mockData';
 import { useAuthStore } from '../stores/useAuthStore';
 import { useNotificationStore } from '../stores/useNotificationStore';
+import { useMatchStore } from '../stores/useMatchStore';
+import { showNotice } from '../utils/dialog';
 
 interface CreateMatchModalProps {
   visible: boolean;
@@ -14,25 +16,55 @@ interface CreateMatchModalProps {
 export const CreateMatchModal = ({ visible, onClose }: CreateMatchModalProps) => {
   const { user } = useAuthStore();
   const { addNotification } = useNotificationStore();
+  const { createMatch } = useMatchStore();
+
+  const dateOptions = useMemo(() => {
+    const dayNames = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+    const base = new Date();
+    return [0, 1, 2].map((offset) => {
+      const d = new Date(base);
+      d.setDate(base.getDate() + offset);
+      const dd = String(d.getDate()).padStart(2, '0');
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const yyyy = d.getFullYear();
+      const label =
+        offset === 0
+          ? `Hôm nay, ${dd}/${mm}`
+          : offset === 1
+          ? `Ngày mai, ${dd}/${mm}`
+          : `${dayNames[d.getDay()]}, ${dd}/${mm}`;
+      return { label, iso: `${yyyy}-${mm}-${dd}` };
+    });
+  }, []);
 
   const [selectedClub, setSelectedClub] = useState(MOCK_CLUBS[0]);
-  const [selectedDate, setSelectedDate] = useState('Hôm nay, 18/10');
-  const [selectedTime, setSelectedTime] = useState('19:00 - 20:30');
+  const [selectedDateIso, setSelectedDateIso] = useState(dateOptions[0].iso);
+  const [selectedTime, setSelectedTime] = useState('18:30 - 20:00');
   const [tier, setTier] = useState<'casual' | 'inter' | 'pro'>('inter');
 
   const handleCreate = () => {
+    const [startTime, endTime] = selectedTime.split(' - ');
+    createMatch({
+      club: selectedClub,
+      date: selectedDateIso,
+      startTime,
+      endTime,
+      tier,
+      hostUser: user,
+    });
+
     addNotification({
-      title: '🎾 Đã Tạo Trận Đấu Mới Thành Công',
-      titleEn: '🎾 Match Created Successfully',
+      title: 'Đã Tạo Trận Đấu Mới Thành Công',
+      titleEn: 'Match Created Successfully',
       message: `Trận đấu của bạn tại ${selectedClub.name} (${selectedTime}) đã được công khai trên hệ thống. Đang đợi 3 người chơi cùng trình độ tham gia.`,
       messageEn: `Your match at ${selectedClub.name} (${selectedTime}) is now public. Waiting for 3 players to join.`,
       type: 'match',
     });
 
-    Alert.alert(
-      '🎉 Tạo Trận Thành Công!',
-      `Trận đấu của bạn tại ${selectedClub.name} (${selectedTime}) đã được đăng lên sàn Ghép Trận.\n\nThông báo sẽ được gửi tới bạn ngay khi có người chơi tham gia!`,
-      [{ text: 'Xong', onPress: onClose }]
+    showNotice(
+      'Tạo Trận Thành Công!',
+      `Trận đấu của bạn tại ${selectedClub.name} (${selectedTime}) đã được đăng lên sàn Ghép Trận.`,
+      onClose
     );
   };
 
@@ -68,15 +100,15 @@ export const CreateMatchModal = ({ visible, onClose }: CreateMatchModalProps) =>
 
             <Text style={styles.label}>2. Chọn Ngày Thi Đấu</Text>
             <View style={styles.dateRow}>
-              {['Hôm nay, 18/10', 'Ngày mai, 19/10', 'T3, 20/10'].map((d) => {
-                const isSelected = selectedDate === d;
+              {dateOptions.map((d) => {
+                const isSelected = selectedDateIso === d.iso;
                 return (
                   <TouchableOpacity
-                    key={d}
-                    onPress={() => setSelectedDate(d)}
+                    key={d.iso}
+                    onPress={() => setSelectedDateIso(d.iso)}
                     style={[styles.dateBtn, isSelected && styles.dateBtnActive]}
                   >
-                    <Text style={[styles.dateText, isSelected && styles.textWhite]}>{d}</Text>
+                    <Text style={[styles.dateText, isSelected && styles.textWhite]}>{d.label}</Text>
                   </TouchableOpacity>
                 );
               })}

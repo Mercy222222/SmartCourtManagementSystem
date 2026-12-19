@@ -14,6 +14,7 @@ import { MOCK_CLUBS } from '../../constants/mockData';
 import { useBookingStore } from '../../stores/useBookingStore';
 import { useLanguageStore } from '../../stores/useLanguageStore';
 import { useNotificationStore } from '../../stores/useNotificationStore';
+import { showNotice } from '../../utils/dialog';
 
 export default function HomeScreen() {
   const router = useRouter();
@@ -38,7 +39,14 @@ export default function HomeScreen() {
         <Header />
 
         {/* Real-time System Maintenance & Update Alert Banner */}
-        <MaintenanceBanner onPressDetails={() => setTournamentModalVisible(false)} />
+        <MaintenanceBanner
+          onPressDetails={() =>
+            showNotice(
+              'Thông Báo Bảo Trì Hệ Thống',
+              'Cụm sân Thảo Điền (Sân số 2) đang bảo trì định kỳ hệ thống đèn LED từ 13:00 - 15:00. Các sân khác vẫn hoạt động bình thường.'
+            )
+          }
+        />
 
         {/* Hero Tournament Banner with Working Details Modal */}
         <View style={styles.heroBanner}>
@@ -164,7 +172,10 @@ export default function HomeScreen() {
             onPress={() => handleSelectClubAndNavigate(club)}
             activeOpacity={0.8}
           >
-            <Image source={{ uri: club.imageUrl }} style={styles.clubImg} />
+            <Image
+              source={club.imageSource || (club.imageUrl ? { uri: club.imageUrl } : require('../../assets/clubs/club_td.jpg'))}
+              style={styles.clubImg}
+            />
             <View style={styles.clubCardContent}>
               <View style={styles.clubTitleRow}>
                 <Text style={styles.clubCardName}>{club.name}</Text>

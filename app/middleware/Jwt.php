@@ -1,60 +1,77 @@
 <?php
 class Jwt
 {
-    private static $secret = 'WebBanHang_SecretKey_2026_!@#';
-
-    public static function encode($payload)
+    private static function getSecret(): string
     {
-        $header = json_encode(['typ' => 'JWT', 'alg' => 'HS256']);
-        $header = self::base64UrlEncode($header);
-        
-        $payload['iat'] = time();
-        $payload['exp'] = time() + (86400 * 7); // Token valid for 7 days
-        $payload = json_encode($payload);
-        $payload = self::base64UrlEncode($payload);
-        
-        $signature = hash_hmac('sha256', $header . "." . $payload, self::$secret, true);
-        $signature = self::base64UrlEncode($signature);
-        
-        return $header . "." . $payload . "." . $signature;
+        $envSecret = getenv('JWT_SECRET');
+        if ($envSecret && strlen($envSecret) >= 16) {
+            return $envSecret;
+        }
+        // Development-only fallback; always set JWT_SECRET in production .env
+        return 'dev_only_change_me_smartcourt_secret_key';
     }
 
-    public static function decode($token)
+    public static function encode(array $payload, int $ttlSeconds = 604800): string
+    {
+        $header = json_encode(['typ' => 'JWT', 'alg' => 'HS256']);
+        $headerEncoded = self::base64UrlEncode($header);
+
+        $now = time();
+        $payload['iat'] = $now;
+        $payload['exp'] = $now + $ttlSeconds;
+        $payloadEncoded = self::base64UrlEncode(json_encode($payload));
+
+        $signature = hash_hmac('sha256', $headerEncoded . '.' . $payloadEncoded, self::getSecret(), true);
+        $signatureEncoded = self::base64UrlEncode($signature);
+
+        return $headerEncoded . '.' . $payloadEncoded . '.' . $signatureEncoded;
+    }
+
+    public static function decode(string $token)
     {
         $parts = explode('.', $token);
         if (count($parts) !== 3) {
             return false;
         }
 
-        list($header, $payload, $signature) = $parts;
+        [$header, $payload, $signature] = $parts;
 
-        $valid_signature = hash_hmac('sha256', $header . "." . $payload, self::$secret, true);
-        $valid_signature = self::base64UrlEncode($valid_signature);
-
-        if (!hash_equals($valid_signature, $signature)) {
-            return false; // Invalid signature
+        $headerDecoded = json_decode(self::base64UrlDecode($header), true);
+        if (!is_array($headerDecoded) || ($headerDecoded['alg'] ?? '') !== 'HS256') {
+            return false;
         }
 
-        $payload_decoded = json_decode(self::base64UrlDecode($payload), true);
-        
-        if (isset($payload_decoded['exp']) && $payload_decoded['exp'] < time()) {
-            return false; // Token expired
+        $validSignature = self::base64UrlEncode(
+            hash_hmac('sha256', $header . '.' . $payload, self::getSecret(), true)
+        );
+
+        if (!hash_equals($validSignature, $signature)) {
+            return false;
         }
 
-        return $payload_decoded;
+        $payloadDecoded = json_decode(self::base64UrlDecode($payload), true);
+        if (!is_array($payloadDecoded)) {
+            return false;
+        }
+
+        // Require exp claim to exist and be in the future
+        if (!isset($payloadDecoded['exp']) || !is_numeric($payloadDecoded['exp']) || (int)$payloadDecoded['exp'] < time()) {
+            return false;
+        }
+
+        return $payloadDecoded;
     }
 
-    private static function base64UrlEncode($data)
+    private static function base64UrlEncode(string $data): string
     {
         return str_replace(['+', '/', '='], ['-', '_', ''], base64_encode($data));
     }
 
-    private static function base64UrlDecode($data)
+    private static function base64UrlDecode(string $data): string
     {
         $remainder = strlen($data) % 4;
         if ($remainder) {
-            $padlen = 4 - $remainder;
-            $data .= str_repeat('=', $padlen);
+            $data .= str_repeat('=', 4 - $remainder);
         }
         return base64_decode(str_replace(['-', '_'], ['+', '/'], $data));
     }

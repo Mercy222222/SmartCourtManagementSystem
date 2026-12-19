@@ -1,20 +1,22 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Plus, Sparkles } from 'lucide-react-native';
 import { COLORS } from '../../constants/theme';
-import { MOCK_OPEN_MATCHES } from '../../constants/mockData';
 import { OpenMatchCard } from '../../components/OpenMatchCard';
 import { CreateMatchModal } from '../../components/CreateMatchModal';
 import { useAuthStore } from '../../stores/useAuthStore';
 import { useNotificationStore } from '../../stores/useNotificationStore';
 import { useLanguageStore } from '../../stores/useLanguageStore';
+import { useMatchStore } from '../../stores/useMatchStore';
+import { showConfirm, showNotice } from '../../utils/dialog';
 import type { OpenMatch } from '../../types';
 
 export default function MatchesScreen() {
   const { user, updateWallet } = useAuthStore();
   const { addNotification } = useNotificationStore();
   const { t } = useLanguageStore();
+  const { matches, joinMatch } = useMatchStore();
 
   const [selectedTier, setSelectedTier] = useState<'all' | 'casual' | 'inter' | 'pro'>('all');
   const [createModalVisible, setCreateModalVisible] = useState(false);
@@ -24,45 +26,67 @@ export default function MatchesScreen() {
   };
 
   const handleJoinMatch = (match: OpenMatch) => {
+    if (!user) {
+      showNotice('Chưa Đăng Nhập', 'Vui lòng đăng nhập để tham gia trận đấu.');
+      return;
+    }
+
+    if (match.players.some((p) => p.userId === user.id)) {
+      showNotice('Đã Tham Gia', 'Bạn đã có tên trong danh sách trận đấu này.');
+      return;
+    }
+
+    if (match.status === 'full' || match.players.every((p) => Boolean(p.userId))) {
+      showNotice('Trận Đã Đủ Người', 'Trận đấu này đã đủ 4/4 người chơi.');
+      return;
+    }
+
     const fee = match.pricePerPlayer;
 
-    Alert.alert(
+    showConfirm(
       t.confirmJoinTitle,
       `Bạn có muốn tham gia trận đấu tại ${match.club.name} lúc ${match.startTime} - ${match.endTime}?\n\nChi phí chia đều: ${formatVND(fee)} (trừ trực tiếp vào ví thành viên).`,
-      [
-        { text: 'Hủy' },
-        {
-          text: t.joinMatchBtn,
-          onPress: () => {
-            if ((user?.walletBalance || 0) < fee) {
-              Alert.alert(
-                'Số Dư Ví Không Đủ',
-                `Bạn cần có ít nhất ${formatVND(fee)} để tham gia trận đấu này. Vui lòng nạp thêm tiền vào ví tại mục "Cá Nhân".`
-              );
-              return;
-            }
+      () => {
+        if ((user?.walletBalance || 0) < fee) {
+          showNotice(
+            'Số Dư Ví Không Đủ',
+            `Bạn cần có ít nhất ${formatVND(fee)} để tham gia trận đấu này. Vui lòng nạp thêm tiền vào ví tại mục "Cá Nhân".`
+          );
+          return;
+        }
 
-            updateWallet(-fee, `Phí tham gia trận đấu tại ${match.club.name}`, 'Ví Infinity');
+        const result = joinMatch(match.id, user);
+        if (!result.ok) {
+          showNotice(
+            'Không Thể Tham Gia',
+            result.reason === 'already_joined'
+              ? 'Bạn đã tham gia trận đấu này rồi.'
+              : 'Trận đấu đã đủ người hoặc không còn khả dụng.'
+          );
+          return;
+        }
 
-            addNotification({
-              title: '🎾 Đã Tham Gia Trận Đấu',
-              titleEn: '🎾 Joined Match Successfully',
-              message: `Bạn đã tham gia trận đấu lúc ${match.startTime} tại ${match.club.name}. Đã trừ ${formatVND(fee)} vào ví thành viên.`,
-              messageEn: `Joined match at ${match.startTime} at ${match.club.name}. Fee: ${formatVND(fee)}.`,
-              type: 'match',
-            });
+        updateWallet(-fee, `Phí tham gia trận đấu tại ${match.club.name}`, 'Ví Smart Court');
 
-            Alert.alert(
-              '🎉 Thành Công!',
-              `Bạn đã ghi danh vào trận đấu thành công!\n\nThông báo và số điện thoại liên lạc của bạn đã được gửi đến 3 bạn chơi còn lại.`
-            );
-          },
-        },
-      ]
+        addNotification({
+          title: 'Đã Tham Gia Trận Đấu',
+          titleEn: 'Joined Match Successfully',
+          message: `Bạn đã tham gia trận đấu lúc ${match.startTime} tại ${match.club.name}. Đã trừ ${formatVND(fee)} vào ví thành viên.`,
+          messageEn: `Joined match at ${match.startTime} at ${match.club.name}. Fee: ${formatVND(fee)}.`,
+          type: 'match',
+        });
+
+        showNotice(
+          'Tham Gia Thành Công',
+          `Bạn đã ghi danh vào trận đấu thành công!\n\nThông báo đã được gửi đến các thành viên còn lại.`
+        );
+      },
+      t.joinMatchBtn,
+      'Hủy'
     );
   };
 
-  const filteredMatches = MOCK_OPEN_MATCHES.filter((m) => {
+  const filteredMatches = matches.filter((m) => {
     if (selectedTier === 'casual') return m.requiredRatingMin < 3.0;
     if (selectedTier === 'inter') return m.requiredRatingMin >= 3.0 && m.requiredRatingMax <= 4.5;
     if (selectedTier === 'pro') return m.requiredRatingMax >= 4.5;

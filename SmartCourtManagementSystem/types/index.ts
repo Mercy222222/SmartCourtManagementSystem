@@ -10,6 +10,7 @@ export interface User {
   email: string;
   phone?: string;
   avatarUrl?: string;
+  avatarSource?: any;
   vprRating: number; // e.g. 4.25 (scale 1.0 - 7.0)
   levelTitle: string; // 'Advanced Amateur', 'Intermediate', 'Pro'
   matchesPlayed: number;
@@ -24,6 +25,7 @@ export interface Club {
   city: string;
   distanceKm: number;
   imageUrl: string;
+  imageSource?: any;
   rating: number;
   totalCourts: number;
   amenities: string[];
@@ -84,7 +86,7 @@ export interface CoachingBooking {
   timeSlot: string;
   totalPrice: number;
   paymentMethod: PaymentMethod;
-  paymentStatus: 'pending' | 'paid' | 'cancelled';
+  paymentStatus: 'pending' | 'paid' | 'cancelled' | 'refunded';
   notes?: string;
   createdAt: string;
 }
@@ -120,7 +122,7 @@ export interface Booking {
   endTime: string;
   totalPrice: number;
   paymentMethod: PaymentMethod;
-  paymentStatus: 'pending' | 'paid' | 'cancelled';
+  paymentStatus: 'pending' | 'paid' | 'cancelled' | 'refunded';
   qrCodeToken: string;
   createdAt: string;
 }

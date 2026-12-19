@@ -1,15 +1,21 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ticket, QrCode, MapPin, Calendar, Clock, CheckCircle2, Award } from 'lucide-react-native';
+import { Ticket, QrCode, MapPin, Calendar, Clock, CheckCircle2, Award, X } from 'lucide-react-native';
 import { COLORS } from '../../constants/theme';
 import { useBookingStore } from '../../stores/useBookingStore';
+import { useAuthStore } from '../../stores/useAuthStore';
+import { useNotificationStore } from '../../stores/useNotificationStore';
 import { useLanguageStore } from '../../stores/useLanguageStore';
+import { apiService } from '../../services/api';
 import { QRCodeModal } from '../../components/QRCodeModal';
+import { showConfirm, showNotice } from '../../utils/dialog';
 import { Booking, CoachingBooking } from '../../types';
 
 export default function HistoryScreen() {
-  const { bookings, coachingBookings } = useBookingStore();
+  const { bookings, coachingBookings, cancelBooking } = useBookingStore();
+  const { updateWallet } = useAuthStore();
+  const { addNotification } = useNotificationStore();
   const { t } = useLanguageStore();
 
   const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null);
@@ -17,6 +23,47 @@ export default function HistoryScreen() {
 
   const formatVND = (val: number) => {
     return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(val);
+  };
+
+  const handleCancelBooking = (item: Booking) => {
+    showConfirm(
+      'Xác Nhận Hủy Sân',
+      `Chính sách hoàn tiền Smart Court:\n• Trước > 6 giờ: Hoàn 100%\n• Trước 2 – 6 giờ: Hoàn 50%\n• Dưới 2 giờ: Không hoàn tiền\n\nBạn chắc chắn muốn hủy lịch ${item.court.name} (${item.startTime} - ${item.endTime})?`,
+      async () => {
+        const { refundAmount, refundPercent } = cancelBooking(item.id);
+        try {
+          await apiService.cancelBooking(item.id);
+        } catch {
+          // Local state already updated as offline fallback
+        }
+        if (refundAmount > 0) {
+          updateWallet(
+            refundAmount,
+            `Hoàn ${refundPercent}% hủy sân ${item.court.name} (#${item.id})`,
+            'Ví Smart Court'
+          );
+        }
+        addNotification({
+          title: 'Đã Hủy Lịch Đặt Sân',
+          titleEn: 'Booking Cancelled',
+          message:
+            refundAmount > 0
+              ? `Đã hủy lịch ${item.court.name} và hoàn ${formatVND(refundAmount)} (${refundPercent}%) vào ví.`
+              : `Đã hủy lịch ${item.court.name}. Không áp dụng hoàn tiền do dưới 2 giờ trước giờ chơi.`,
+          messageEn: `Cancelled booking at ${item.court.name}. Refund: ${formatVND(refundAmount)}.`,
+          type: 'system',
+        });
+        showNotice(
+          'Đã Hủy Thành Công',
+          refundAmount > 0
+            ? `Đã hoàn ${formatVND(refundAmount)} (${refundPercent}%) vào ví thành viên của bạn.`
+            : 'Lịch đặt sân đã được hủy (không hoàn tiền do sát giờ chơi).'
+        );
+      },
+      'Hủy Sân',
+      'Giữ Lịch',
+      true
+    );
   };
 
   return (
@@ -59,8 +106,19 @@ export default function HistoryScreen() {
               <View key={item.id} style={styles.ticketCard}>
                 <View style={styles.ticketHeader}>
                   <View style={styles.statusRow}>
-                    <CheckCircle2 size={14} color={COLORS.emerald} />
-                    <Text style={styles.statusText}>{t.statusPaidValid}</Text>
+                    {item.paymentStatus === 'paid' ? (
+                      <>
+                        <CheckCircle2 size={14} color={COLORS.emerald} />
+                        <Text style={styles.statusText}>{t.statusPaidValid}</Text>
+                      </>
+                    ) : (
+                      <>
+                        <X size={14} color="#EF4444" />
+                        <Text style={[styles.statusText, { color: '#EF4444' }]}>
+                          {item.paymentStatus === 'refunded' ? 'ĐÃ HỦY & HOÀN TIỀN' : 'ĐÃ HỦY'}
+                        </Text>
+                      </>
+                    )}
                   </View>
                   <Text style={styles.ticketId}>#{item.id}</Text>
                 </View>
@@ -89,14 +147,25 @@ export default function HistoryScreen() {
                     <Text style={styles.priceVal}>{formatVND(item.totalPrice)}</Text>
                   </View>
 
-                  <TouchableOpacity
-                    style={styles.qrBtn}
-                    onPress={() => setSelectedBooking(item)}
-                    activeOpacity={0.8}
-                  >
-                    <QrCode size={16} color="#FFF" />
-                    <Text style={styles.qrBtnText}>{t.openQrBtn}</Text>
-                  </TouchableOpacity>
+                  {item.paymentStatus === 'paid' && (
+                    <View style={{ flexDirection: 'row', gap: 8 }}>
+                      <TouchableOpacity
+                        style={[styles.qrBtn, { backgroundColor: 'rgba(239, 68, 68, 0.15)', borderWidth: 1, borderColor: 'rgba(239, 68, 68, 0.4)' }]}
+                        onPress={() => handleCancelBooking(item)}
+                        activeOpacity={0.8}
+                      >
+                        <Text style={[styles.qrBtnText, { color: '#EF4444' }]}>Hủy Sân</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={styles.qrBtn}
+                        onPress={() => setSelectedBooking(item)}
+                        activeOpacity={0.8}
+                      >
+                        <QrCode size={16} color="#FFF" />
+                        <Text style={styles.qrBtnText}>{t.openQrBtn}</Text>
+                      </TouchableOpacity>
+                    </View>
+                  )}
                 </View>
               </View>
             ))
